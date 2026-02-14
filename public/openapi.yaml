@@ -1,0 +1,709 @@
+openapi: 3.0.3
+info:
+  title: Next.js API
+  description: API для работы с таблицами, колонками и строками. Документация для фронтенд-разработчиков.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000
+    description: Локальная разработка
+
+tags:
+  - name: Auth
+    description: Регистрация и вход
+  - name: Tables
+    description: Таблицы
+  - name: Columns
+    description: Колонки таблицы
+  - name: Rows
+    description: Строки таблицы
+
+paths:
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Регистрация
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthCredentials'
+            example:
+              name: username
+              password: securePassword123
+      responses:
+        '201':
+          description: Успешная регистрация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: Пользователь с таким именем уже существует
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Вход
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthCredentials'
+            example:
+              name: username
+              password: securePassword123
+      responses:
+        '200':
+          description: Успешный вход
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Неверные учётные данные
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tables:
+    get:
+      tags: [Tables]
+      summary: Список таблиц
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Список таблиц
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tables:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TableListItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Tables]
+      summary: Создать таблицу
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTableRequest'
+            example:
+              name: Моя таблица
+              description: Описание таблицы
+      responses:
+        '201':
+          description: Таблица создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Table'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Таблица с таким именем уже существует
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tables/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TableId'
+    get:
+      tags: [Tables]
+      summary: Получить таблицу с колонками и строками
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Таблица с колонками и строками
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableWithColumnsAndRows'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Tables]
+      summary: Удалить таблицу
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Таблица удалена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/tables/{id}/columns:
+    parameters:
+      - $ref: '#/components/parameters/TableId'
+    get:
+      tags: [Columns]
+      summary: Список колонок таблицы
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Список колонок
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Column'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Columns]
+      summary: Создать колонку
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateColumnRequest'
+            example:
+              name: Название колонки
+              key: columnKey
+              dataType: string
+              position: 0
+              width: 150
+              isRequired: false
+              isUnique: false
+              isHidden: false
+      responses:
+        '201':
+          description: Колонка создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Column'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Колонка с таким key уже есть в таблице
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tables/{id}/columns/{columnId}:
+    parameters:
+      - $ref: '#/components/parameters/TableId'
+      - $ref: '#/components/parameters/ColumnId'
+    patch:
+      tags: [Columns]
+      summary: Обновить колонку
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateColumnRequest'
+            example:
+              name: Новое название
+              width: 200
+      responses:
+        '200':
+          description: Колонка обновлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Column'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Колонка с таким key уже есть
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags: [Columns]
+      summary: Удалить колонку
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Колонка удалена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/tables/{id}/rows:
+    parameters:
+      - $ref: '#/components/parameters/TableId'
+    get:
+      tags: [Rows]
+      summary: Список строк таблицы
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Список строк
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Row'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Rows]
+      summary: Создать строку
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRowRequest'
+            example:
+              position: 0
+              cells:
+                columnKey1: значение
+                columnKey2: 42
+      responses:
+        '201':
+          description: Строка создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Row'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/tables/{id}/rows/{rowId}:
+    parameters:
+      - $ref: '#/components/parameters/TableId'
+      - $ref: '#/components/parameters/RowId'
+    patch:
+      tags: [Rows]
+      summary: Обновить строку
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRowRequest'
+            example:
+              position: 1
+              cells:
+                columnKey1: новое значение
+      responses:
+        '200':
+          description: Строка обновлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Row'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Токен из POST /api/auth/login или /api/auth/register
+
+  parameters:
+    TableId:
+      name: id
+      in: path
+      required: true
+      description: UUID таблицы
+      schema:
+        type: string
+        format: uuid
+    ColumnId:
+      name: columnId
+      in: path
+      required: true
+      description: UUID колонки
+      schema:
+        type: string
+        format: uuid
+    RowId:
+      name: rowId
+      in: path
+      required: true
+      description: UUID строки
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    ValidationError:
+      description: Ошибка валидации (тело запроса или параметры)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Нет или неверный Authorization header
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+            details:
+              type: object
+              description: Для 400 может содержать details.issues (Zod)
+
+    AuthCredentials:
+      type: object
+      required: [name, password]
+      properties:
+        name:
+          type: string
+          description: Имя пользователя
+        password:
+          type: string
+          description: Пароль
+
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        accessToken:
+          type: string
+          description: JWT для заголовка Authorization Bearer
+
+    CreateTableRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 10000
+          nullable: true
+
+    TableListItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        createdBy:
+          type: string
+          format: uuid
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    Table:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+          nullable: true
+
+    Column:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tableId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        key:
+          type: string
+        dataType:
+          type: string
+          enum: [string, number, enum, timestamp, object, array]
+        position:
+          type: integer
+          minimum: 0
+        width:
+          type: integer
+          minimum: 1
+        isRequired:
+          type: boolean
+        isUnique:
+          type: boolean
+        isHidden:
+          type: boolean
+        defaultValue:
+          description: Зависит от dataType
+        validationRules:
+          type: string
+          description: Подсказка по типу (например "Строка текста")
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    DataTypeEnum:
+      type: string
+      enum: [string, number, enum, timestamp, object, array]
+
+    CreateColumnRequest:
+      type: object
+      required: [name, key, dataType, position]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        key:
+          type: string
+          minLength: 1
+          maxLength: 100
+        dataType:
+          $ref: '#/components/schemas/DataTypeEnum'
+        position:
+          type: integer
+          minimum: 0
+        width:
+          type: integer
+          minimum: 1
+          default: 150
+        isRequired:
+          type: boolean
+          default: false
+        isUnique:
+          type: boolean
+          default: false
+        isHidden:
+          type: boolean
+          default: false
+
+    UpdateColumnRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        key:
+          type: string
+          minLength: 1
+          maxLength: 100
+        dataType:
+          $ref: '#/components/schemas/DataTypeEnum'
+        position:
+          type: integer
+          minimum: 0
+        width:
+          type: integer
+          minimum: 1
+        isRequired:
+          type: boolean
+        isUnique:
+          type: boolean
+        isHidden:
+          type: boolean
+        defaultValue:
+          description: Любой тип по dataType
+
+    CellValue:
+      type: object
+      properties:
+        value: {}
+        version:
+          type: integer
+
+    Row:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tableId:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 0
+        cells:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/CellValue'
+          description: Ключи — key колонок
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+          nullable: true
+
+    CreateRowRequest:
+      type: object
+      properties:
+        position:
+          type: integer
+          minimum: 0
+          description: Если не указано — в конец
+        cells:
+          type: object
+          additionalProperties: true
+          description: Ключи — key колонок, значения по dataType колонки
+
+    UpdateRowRequest:
+      type: object
+      minProperties: 1
+      properties:
+        position:
+          type: integer
+          minimum: 0
+        cells:
+          type: object
+          additionalProperties: true
+
+    TableWithColumnsAndRows:
+      allOf:
+        - $ref: '#/components/schemas/Table'
+        - type: object
+          properties:
+            columns:
+              type: array
+              items:
+                $ref: '#/components/schemas/Column'
+            rows:
+              type: array
+              items:
+                $ref: '#/components/schemas/Row'

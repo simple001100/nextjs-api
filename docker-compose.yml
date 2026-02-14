@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16
+    container_name: nextjs-api-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nextjs_api
+      POSTGRES_USER: nextjs_api
+      POSTGRES_PASSWORD: nextjs_api
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nextjs-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://nextjs_api:nextjs_api@db:5432/nextjs_api
+      NODE_ENV: production
+      JWT_SECRET: "secret"
+      LOG_LEVEL: info
+    ports:
+      - "3000:3000"
+
+volumes:
+  postgres_data:

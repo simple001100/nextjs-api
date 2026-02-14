@@ -1,0 +1,124 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DataTypeEnum {
+  string
+  number
+  enum
+  timestamp
+  object
+  array
+}
+
+model User {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String   @unique @db.VarChar(255)
+  password  String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  tokens Token[]
+
+  @@map("users")
+}
+
+model Token {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  token     String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("tokens")
+}
+
+model Table {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String   @unique @db.VarChar(255)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz
+  createdBy   String?  @map("created_by") @db.Uuid
+
+  columns Column[]
+  rows    Row[]
+  cells   Cell[]
+
+  @@index([createdAt])
+  @@map("tables")
+}
+
+model Column {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tableId      String       @map("table_id") @db.Uuid
+  name         String       @db.VarChar(255)
+  key          String       @db.VarChar(100)
+  dataType     DataTypeEnum @map("data_type")
+  position     Int
+  width        Int          @default(150)
+  isRequired   Boolean      @default(false) @map("is_required")
+  isUnique     Boolean      @default(false) @map("is_unique")
+  isHidden     Boolean      @default(false) @map("is_hidden")
+  defaultValue Json?        @map("default_value") @db.JsonB
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime     @default(now()) @map("updated_at") @db.Timestamptz
+
+  table Table  @relation(fields: [tableId], references: [id])
+  cells Cell[]
+
+  @@unique([tableId, key])
+  @@unique([tableId, position])
+  @@index([tableId, dataType])
+  @@map("columns")
+}
+
+model Row {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tableId   String   @map("table_id") @db.Uuid
+  position  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+  createdBy String?  @map("created_by") @db.Uuid
+
+  table Table  @relation(fields: [tableId], references: [id])
+  cells Cell[]
+
+  @@unique([tableId, position])
+  @@index([createdAt])
+  @@map("rows")
+}
+
+model Cell {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tableId   String   @map("table_id") @db.Uuid
+  rowId     String   @map("row_id") @db.Uuid
+  columnId  String   @map("column_id") @db.Uuid
+  value     Json     @db.JsonB
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  table  Table  @relation(fields: [tableId], references: [id])
+  row    Row    @relation(fields: [rowId], references: [id])
+  column Column @relation(fields: [columnId], references: [id])
+
+  @@unique([rowId, columnId])
+  @@index([tableId, rowId])
+  @@index([tableId, columnId])
+  @@map("cells")
+}
